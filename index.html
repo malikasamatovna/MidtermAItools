@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Help Nearby — MVP</title>
+  <style>
+    :root{
+      --bg: #071026;
+      --surface: #0b1522;
+      --card: #0f1b2a;
+      --muted: #9aa6b2;
+      --text: #e6eef8;
+      --accent: #06b6d4;
+      --need: #ff6b6b;
+      --med: #f59e0b;
+      --offer: #2dd4bf;
+      --pets: #7c3aed;
+      --home: #60a5fa;
+      --input-bg: rgba(255,255,255,0.02);
+      --border: rgba(255,255,255,0.06);
+      --notif-bg: rgba(6,22,37,0.95);
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui; background:linear-gradient(180deg,var(--bg),#071428); color:var(--text);}
+    .wrap{max-width:1100px; margin:28px auto; padding:20px}
+    header{display:flex; align-items:center; justify-content:space-between; gap:16px}
+    h1{margin:0; font-size:22px}
+    .lead{color:var(--muted); font-size:13px}
+
+    .topbar{display:flex; gap:12px; align-items:center; margin:18px 0}
+    .controls{display:flex; gap:10px; align-items:center}
+    select,input{background:var(--input-bg); color:var(--text); border:1px solid var(--border); padding:8px 10px; border-radius:8px}
+
+    .main{display:flex; gap:18px}
+    .left{flex:0 0 540px}
+    .right{flex:1}
+
+    form{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid var(--border); padding:12px; border-radius:10px}
+    .form-row{display:flex; gap:8px; margin-bottom:10px}
+    .form-row.column{flex-direction:column}
+    label{font-size:13px; color:var(--muted); margin-bottom:6px}
+    input[type="text"], textarea, select{width:100%; border-radius:8px}
+    textarea{min-height:72px; padding:10px}
+    .btn{background:var(--accent); color:#041025; border:none; padding:10px 12px; border-radius:10px; cursor:pointer; font-weight:600}
+    .btn.ghost{background:transparent; color:var(--text); border:1px solid var(--border)}
+
+    /* Map */
+    .map-wrap{background:linear-gradient(180deg,#061225,#08142a); border:1px solid var(--border); padding:12px; border-radius:10px}
+    .map{position:relative; width:500px; height:500px; background:linear-gradient(180deg,#061225,#08142a); border-radius:8px; overflow:hidden}
+    .marker{position:absolute; transform:translate(-50%,-50%) scale(0); border-radius:999px; width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:#041025; font-weight:700; box-shadow:0 6px 18px rgba(2,6,23,0.6); cursor:pointer; transition:transform .25s cubic-bezier(.2,.9,.3,1), box-shadow .2s}
+    .marker.show{transform:translate(-50%,-50%) scale(1)}
+    .marker:hover{transform:translate(-50%,-50%) scale(1.06); box-shadow:0 18px 40px rgba(2,6,23,0.7)}
+
+    .marker.Еда{background:var(--need)}
+    .marker.Медикаменты{background:var(--med)}
+    .marker.Питомцы{background:var(--pets)}
+    .marker.Домашние{background:var(--home)}
+
+    /* List */
+    .list{margin-top:12px}
+    .card{display:flex; align-items:flex-start; gap:12px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid var(--border); padding:10px; border-radius:8px; transition:transform .12s, box-shadow .12s}
+    .card:hover{transform:translateY(-6px); box-shadow:0 14px 30px rgba(2,6,23,0.6)}
+    .badge{width:44px; height:44px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px}
+    .meta h4{margin:0 0 6px 0}
+    .meta p{margin:0; color:var(--muted); font-size:13px}
+
+    /* Notification */
+    .notif-wrap{position:fixed; top:18px; right:18px; z-index:60}
+    .notif{background:var(--notif-bg); color:var(--text); padding:12px 14px; border-radius:10px; box-shadow:0 10px 30px rgba(2,6,23,0.6); transform:translateY(-8px); opacity:0; transition:all .36s cubic-bezier(.2,.9,.3,1)}
+    .notif.show{transform:translateY(0); opacity:1}
+
+    /* Assistant */
+    .assistant-btn{position:fixed; right:20px; bottom:20px; z-index:70; background:linear-gradient(180deg,#0ea5b8,#0284c7); color:#fff; border:none; width:56px; height:56px; border-radius:16px; box-shadow:0 12px 30px rgba(2,6,23,0.6); cursor:pointer; font-size:22px}
+    .assistant-panel{position:fixed; right:20px; bottom:86px; width:300px; max-width:90vw; background:linear-gradient(180deg,#071428,#041024); border:1px solid var(--border); color:var(--text); padding:12px; border-radius:12px; box-shadow:0 14px 40px rgba(2,6,23,0.6); display:none}
+    .assistant-panel.show{display:block}
+    .hint{background:rgba(255,255,255,0.02); padding:8px; border-radius:8px; margin-bottom:8px; cursor:pointer}
+
+    /* Filters */
+    .filters{display:flex; gap:8px; align-items:center; margin-bottom:10px}
+
+    @media(max-width:980px){
+      .main{flex-direction:column}
+      .left{flex:1}
+      .map{width:100%; height:420px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Help Nearby <span style="font-size:18px">🤝</span></h1>
+        <div class="lead">MVP — локальная платформа помощи. Данные хранятся в localStorage.</div>
+      </div>
+      <div class="controls">
+        <div style="color:var(--muted);font-size:13px">Фильтры</div>
+      </div>
+    </header>
+
+    <div class="topbar">
+      <div class="controls">
+        <label style="color:var(--muted);font-size:13px">По типу:
+          <select id="filterType">
+            <option value="all">Все</option>
+            <option value="need">Нужна помощь</option>
+            <option value="offer">Могу помочь</option>
+          </select>
+        </label>
+        <label style="color:var(--muted);font-size:13px">Категория:
+          <select id="filterCategory">
+            <option value="all">Все</option>
+            <option value="Еда">🥗 Еда</option>
+            <option value="Медикаменты">💊 Медикаменты</option>
+            <option value="Питомцы">🐶 Питомцы</option>
+            <option value="Домашние">🏠 Домашние дела</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="left">
+        <form id="postForm">
+          <div class="form-row">
+            <div style="flex:1">
+              <label>Тип</label>
+              <select id="type" required>
+                <option value="need">Нужна помощь</option>
+                <option value="offer">Могу помочь</option>
+              </select>
+            </div>
+            <div style="width:160px">
+              <label>Категория</label>
+              <select id="category" required>
+                <option value="Еда">🥗 Еда</option>
+                <option value="Медикаменты">💊 Медикаменты</option>
+                <option value="Питомцы">🐶 Питомцы</option>
+                <option value="Домашние">🏠 Домашние дела</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row column">
+            <div>
+              <label>Имя</label>
+              <input id="name" type="text" placeholder="Ваше имя или инициалы" required>
+            </div>
+            <div>
+              <label>Короткое описание</label>
+              <textarea id="desc" placeholder="Коротко, что нужно или чем можете помочь" required></textarea>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-top:8px">
+            <button class="btn" type="submit">Отправить запрос</button>
+            <button type="button" id="clearAll" class="btn ghost">Очистить все</button>
+          </div>
+        </form>
+
+        <div style="height:12px"></div>
+
+        <div class="map-wrap">
+          <div class="filters" style="margin-bottom:8px"></div>
+          <div class="map" id="map"></div>
+        </div>
+      </div>
+
+      <div class="right">
+        <div style="display:flex; justify-content:space-between; align-items:center">
+          <h3 style="margin:0">Список запросов</h3>
+          <div style="color:var(--muted); font-size:13px">Всего: <span id="count">0</span></div>
+        </div>
+        <div class="list" id="list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notif-wrap" id="notifWrap"></div>
+
+  <button class="assistant-btn" id="assistantBtn">🤖</button>
+  <div class="assistant-panel" id="assistantPanel">
+    <div class="hint" data-sample="need|Аня|Еда|Нужны продукты на неделю">Заполните форму — пример запроса о еде</div>
+    <div class="hint" data-sample="need|Иван|Медикаменты|Нужны лекарства для диабета">Пример: запрос на медикаменты</div>
+    <div class="hint" data-sample="offer|Оля|Питомцы|Могу выгулять собаку">Пример: помощь с питомцами</div>
+    <div class="hint" data-sample="offer|Макс|Домашние|Помогу с уборкой">Пример: помощь по дому</div>
+  </div>
+
+  <script>
+    (function(){
+      const STORAGE_KEY = 'helpNearby_posts_v2';
+      const mapEl = document.getElementById('map');
+      const form = document.getElementById('postForm');
+      const listEl = document.getElementById('list');
+      const countEl = document.getElementById('count');
+      const notifWrap = document.getElementById('notifWrap');
+      const assistantBtn = document.getElementById('assistantBtn');
+      const assistantPanel = document.getElementById('assistantPanel');
+      const filterType = document.getElementById('filterType');
+      const filterCategory = document.getElementById('filterCategory');
+
+      const categoryEmoji = {
+        'Еда':'🥗',
+        'Медикаменты':'💊',
+        'Питомцы':'🐶',
+        'Домашние':'🏠'
+      };
+
+      function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+
+      function getStored(){
+        try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}catch(e){return[]}
+      }
+      function saveStored(arr){localStorage.setItem(STORAGE_KEY, JSON.stringify(arr))}
+
+      // Create a new post object with random position if not provided
+      function makePost({type, name, category, desc, x, y}){
+        const rect = mapEl.getBoundingClientRect();
+        // if coords not provided, random inside 8-92% to avoid edges
+        const nx = (typeof x === 'number') ? x : (10 + Math.random()*80);
+        const ny = (typeof y === 'number') ? y : (10 + Math.random()*80);
+        return {id: uid(), type, name, category, desc, x: nx, y: ny, created: Date.now()}
+      }
+
+      function addPost(post, options={showNotif:true}){
+        const arr = getStored();
+        arr.push(post); saveStored(arr);
+        render();
+        addMarker(post, true);
+        if(options.showNotif) showNotif('Новый запрос добавлен', `${categoryEmoji[post.category]||''} ${post.name}: ${post.desc}`)
+      }
+
+      function removePost(id){
+        let arr = getStored(); arr = arr.filter(p=>p.id!==id); saveStored(arr); render();
+        // remove marker element
+        const m = document.querySelector('.marker[data-id="'+id+'"]'); if(m) m.remove();
+      }
+
+      function clearAll(){ localStorage.removeItem(STORAGE_KEY); render(); document.querySelectorAll('.marker').forEach(m=>m.remove()) }
+
+      function render(){
+        const arr = getStored();
+        const fType = filterType.value;
+        const fCat = filterCategory.value;
+        const filtered = arr.filter(p=> (fType==='all'||p.type===fType) && (fCat==='all'||p.category===fCat));
+        listEl.innerHTML = '';
+        countEl.textContent = filtered.length;
+        filtered.sort((a,b)=>b.created-a.created).forEach(p=>{
+          const card = document.createElement('div'); card.className='card';
+          const badge = document.createElement('div'); badge.className='badge'; badge.textContent = categoryEmoji[p.category]||'•';
+          badge.style.background = 'rgba(255,255,255,0.02)';
+          const meta = document.createElement('div'); meta.className='meta';
+          const title = document.createElement('h4'); title.textContent = `${p.name} • ${p.category} • ${p.type==='need'?'Нужна':'Предлагает'}`;
+          const txt = document.createElement('p'); txt.textContent = p.desc;
+          const actions = document.createElement('div'); actions.style.marginTop = '8px';
+          const del = document.createElement('button'); del.textContent='Удалить'; del.className='btn ghost'; del.style.padding='6px 8px'; del.addEventListener('click', ()=>{ if(confirm('Удалить запрос?')) removePost(p.id) });
+          actions.appendChild(del);
+          meta.appendChild(title); meta.appendChild(txt); meta.appendChild(actions);
+          card.appendChild(badge); card.appendChild(meta); listEl.appendChild(card);
+        });
+      }
+
+      // Marker creation
+      function addMarker(p, animate=false){
+        // ignore if filtered out
+        const fType = filterType.value; const fCat = filterCategory.value;
+        if(!(fType==='all'||p.type===fType) || !(fCat==='all'||p.category===fCat)) return;
+        const m = document.createElement('div'); m.className='marker '+(p.category==='Домашние'?'Домашние':p.category);
+        m.dataset.id = p.id;
+        m.style.left = p.x + '%'; m.style.top = p.y + '%';
+        m.innerHTML = `<span style="font-size:18px">${categoryEmoji[p.category]||'•'}</span>`;
+        mapEl.appendChild(m);
+        // small delay to trigger animation
+        requestAnimationFrame(()=>{ m.classList.add('show') });
+        m.addEventListener('click', ()=>{
+          showNotif('Запрос', `${p.name} • ${p.category} • ${p.desc}`)
+        });
+      }
+
+      function renderMarkers(){
+        // clear existing
+        mapEl.querySelectorAll('.marker').forEach(m=>m.remove());
+        const arr = getStored();
+        // add markers for filtered
+        const fType = filterType.value; const fCat = filterCategory.value;
+        arr.forEach(p=>{ if((fType==='all'||p.type===fType) && (fCat==='all'||p.category===fCat)) addMarker(p,false) })
+      }
+
+      // notification
+      function showNotif(title, text){
+        const n = document.createElement('div'); n.className='notif'; n.innerHTML = `<strong style="display:block">${title}</strong><div style="font-size:13px;color:var(--muted)">${text}</div>`;
+        notifWrap.appendChild(n);
+        // show
+        requestAnimationFrame(()=> n.classList.add('show'));
+        setTimeout(()=>{ n.classList.remove('show'); setTimeout(()=>n.remove(),400) }, 3800);
+      }
+
+      // assistant
+      assistantBtn.addEventListener('click', ()=> assistantPanel.classList.toggle('show'));
+      assistantPanel.addEventListener('click', (e)=>{
+        const el = e.target.closest('.hint'); if(!el) return;
+        const sample = el.dataset.sample; // format: type|name|category|desc
+        const [type,name,category,desc] = sample.split('|');
+        const post = makePost({type, name, category, desc});
+        addPost(post);
+      });
+
+      // form submit
+      form.addEventListener('submit', (e)=>{
+        e.preventDefault();
+        const type = document.getElementById('type').value;
+        const category = document.getElementById('category').value;
+        const name = document.getElementById('name').value.trim() || 'Аноним';
+        const desc = document.getElementById('desc').value.trim() || '';
+        const post = makePost({type, name, category, desc});
+        addPost(post);
+        form.reset();
+      });
+
+      document.getElementById('clearAll').addEventListener('click', ()=>{ if(confirm('Очистить все запросы?')){ clearAll(); showNotif('Все удалено','Локальные данные очищены') } });
+
+      // filters
+      filterType.addEventListener('change', ()=>{ render(); renderMarkers() });
+      filterCategory.addEventListener('change', ()=>{ render(); renderMarkers() });
+
+      // initial load
+      function init(){
+        // load and render
+        const arr = getStored();
+        // if no data, seed one sample silently
+        if(arr.length===0){
+          const seed = makePost({type:'need', name:'Сосед', category:'Еда', desc:'Нужна помощь с продуктами на трое дней'});
+          addPost(seed, {showNotif:false});
+        }
+        render(); renderMarkers();
+      }
+
+      // ensure map dimensions available after layout
+      window.addEventListener('load', init);
+      // also re-render markers on resize to keep visuals
+      window.addEventListener('resize', ()=>{ renderMarkers(); });
+    })();
+  </script>
+</body>
+</html>
